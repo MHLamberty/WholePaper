@@ -13,6 +13,7 @@ It runs on your own computer. Your papers are never uploaded.
 - **Text you can resize**, taken from the PDF itself. No AI writes or rewrites a word.
 - **Figures, tables and equations** cut out of the page as pictures, exactly as printed.
 - **Symbols that text cannot show faithfully**, such as an x with a bar, as small pictures inside the sentence.
+- **Links that jump.** Tap a citation to see its entry in the reference list, or a mention of a figure, table, equation or section to go there. Your reader's back button returns you.
 - **Two kinds of EPUB** from one conversion:
   - *Standard* for iPad, Kindle, Kobo, phones and computers, with full-size colour figures.
   - *X4* for the Xteink X4 with CrossInk, with grey figures sized for its small screen.

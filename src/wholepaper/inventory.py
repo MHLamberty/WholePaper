@@ -5,6 +5,7 @@ import ctypes
 import math
 import re
 from dataclasses import dataclass, field, replace
+from typing import NamedTuple
 
 import numpy as np
 import pypdfium2 as pdfium
@@ -50,6 +51,7 @@ class Inventory:
     scan: bool = False       # one image covers the page
     images: list = field(default_factory=list)      # boxes of the image objects
     cache: dict = field(default_factory=dict)
+    under: dict | None = None                       # parts of underlines by character, once they were looked for
 
 
 _passwords = {}
@@ -189,7 +191,10 @@ def _blank_with_ink(tp, i, count, page, ink) -> bool:
     part = ink[y0:y1, x0:x1].copy()
     if 1 < x0 and x1 + 1 < ink.shape[1]:                 # an underline runs on to both sides
         part[ink[y0:y1, x0 - 2] & ink[y0:y1, x1 + 1] & part.all(axis=1)] = False
-    for k in (i - 1, i + 1):
+    for step in (-1, 1):
+        k = i + step
+        while 0 <= k < count and raw.FPDFText_IsGenerated(tp.raw, k) == 1:      # pdfium's own line breaks are no neighbours
+            k += step
         if 0 <= k < count:
             a, _, b, _ = box(k, 2)
             part[:, max(0, a - x0):max(0, b - x0)] = False
@@ -226,20 +231,57 @@ def image_state(inv, number) -> str:
     return inv.cache["image", number]
 
 
-def links(page, doc) -> list[tuple[Box, str]]:
-    """Web and mail addresses behind parts of the page. Any other kind of link is left out."""
+class Place(NamedTuple):
+    """Where a link inside the PDF leads. The height is missing if the PDF names only the page."""
+    page: int
+    left: float | None
+    top: float | None
+
+
+def _place(doc, dest) -> Place | None:
+    index = raw.FPDFDest_GetDestPageIndex(doc.raw, dest)
+    if not 0 <= index < len(doc):
+        return None
+    count, params = ctypes.c_ulong(), (ctypes.c_float * 4)()
+    view = raw.FPDFDest_GetView(dest, count, params)
+    left = top = None
+    if view == raw.PDFDEST_VIEW_XYZ:
+        has_x, has_y, has_zoom, x, y, zoom = *(ctypes.c_int() for _ in range(3)), *(ctypes.c_float() for _ in range(3))
+        if raw.FPDFDest_GetLocationInPage(dest, has_x, has_y, has_zoom, x, y, zoom):
+            left, top = x.value if has_x.value else None, y.value if has_y.value else None
+    elif view in (raw.PDFDEST_VIEW_FITH, raw.PDFDEST_VIEW_FITBH) and count.value:
+        top = params[0]
+    elif view == raw.PDFDEST_VIEW_FITR and count.value == 4:
+        left, top = params[0], params[3]
+    if top is None:
+        return Place(index, None, None)
+    page = doc[index]
+    x, y = on_page(page, left or 0.0, top)
+    page.close()
+    return Place(index, x if left else None, y)
+
+
+def _web_address(doc, action) -> str | None:
+    size = raw.FPDFAction_GetURIPath(doc.raw, action, None, 0)
+    if not 1 < size < 2000:
+        return None
+    buf = ctypes.create_string_buffer(size)
+    raw.FPDFAction_GetURIPath(doc.raw, action, buf, size)
+    target = buf.value.decode("utf8", "replace").strip()
+    return target if re.fullmatch(r"(https?://|mailto:)[^\s<>\"\\\x00-\x1f\x7f\ufffd]+", target, re.I) else None
+
+
+def links(page, doc) -> list[tuple[Box, str | Place]]:
+    """Web and mail addresses, and places in this PDF, behind parts of the page. Any other kind of link is left out."""
     out, at, link = [], ctypes.c_int(0), raw.FPDF_LINK()
     while raw.FPDFLink_Enumerate(page.raw, at, link):
         action = raw.FPDFLink_GetAction(link)
-        if not action or raw.FPDFAction_GetType(action) != raw.PDFACTION_URI:
-            continue
-        size = raw.FPDFAction_GetURIPath(doc.raw, action, None, 0)
-        if not 1 < size < 2000:
-            continue
-        buf = ctypes.create_string_buffer(size)
-        raw.FPDFAction_GetURIPath(doc.raw, action, buf, size)
-        target = buf.value.decode("utf8", "replace").strip()
-        if not re.fullmatch(r"(https?://|mailto:)[^\s<>\"\\\x00-\x1f\x7f\ufffd]+", target, re.I):
+        dest = raw.FPDFLink_GetDest(doc.raw, link)
+        if dest:
+            target = _place(doc, dest)
+        else:
+            target = _web_address(doc, action) if action and raw.FPDFAction_GetType(action) == raw.PDFACTION_URI else None
+        if target is None:
             continue
         areas, quad, rect = [], raw.FS_QUADPOINTSF(), raw.FS_RECTF()
         for k in range(raw.FPDFLink_CountQuadPoints(link)):

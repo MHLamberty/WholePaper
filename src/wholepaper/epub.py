@@ -6,6 +6,7 @@ import io
 import re
 import uuid
 import zipfile
+from dataclasses import replace
 from datetime import datetime, timezone
 from html import escape as html_escape
 from itertools import groupby
@@ -13,7 +14,7 @@ from typing import NamedTuple
 
 from .book import Book, Para, Pic
 from .pictures import Source, make, strip_recipes, x4_recipes
-from .text import PICTURE_PAD, for_x4, union
+from .text import PICTURE_PAD, clean, for_x4, union
 
 # Characters that CrossInk's built-in fonts can show.
 X4_BUILT_IN = [(0x20, 0x17F), (0x1A0, 0x1A1), (0x1AF, 0x1B0), (0x1C4, 0x21F), (0x300, 0x36F), (0x400, 0x4FF),
@@ -45,6 +46,7 @@ class _Style(NamedTuple):
     bold: bool = False
     italic: bool = False
     shift: int = 0
+    under: bool = False
     link: str = ""
 
 
@@ -67,6 +69,7 @@ def _markup(run) -> str:
     s = escape(text, quote=False)
     s = f"<i>{s}</i>" if run.italic else s
     s = f"<b>{s}</b>" if run.bold else s
+    s = f"<u>{s}</u>" if run.under and not run.link else s          # a reader underlines links itself
     return {0: s, 1: f"<sup>{s}</sup>", -1: f"<sub>{s}</sub>"}[run.shift] + after
 
 
@@ -77,6 +80,8 @@ class _Writer:
         self.files, self.images = {}, {}       # text files by name; pictures go straight into the EPUB
         self.ledger = dict(kind=kind, images=self.images, placed={}, inline={})
         self.chars = {p.index: p.chars for p in book.pages}
+        self.targets = set(book.jumps.values())
+        self.under = {p.index: p.under for p in book.pages}
 
     def image(self, recipe, name) -> str:
         src = f"images/{len(self.images) + 1:04}-{name}.png"
@@ -114,7 +119,8 @@ class _Writer:
             for k, (n, t) in enumerate(w.pieces):
                 box = t.picture
                 if not box:
-                    x0, y0, x1, y1 = union([self.chars[n][i].box for i in t.ids if not (k == 0 and i == w.dropped)])
+                    x0, y0, x1, y1 = union([b for i in t.ids if not (k == 0 and i == w.dropped)
+                                            for b in (self.chars[n][i].box, self.under[n].get(i)) if b])
                     box = x0 - PICTURE_PAD, y0 - PICTURE_PAD, x1 + PICTURE_PAD, y1 + PICTURE_PAD
                 pieces.append((n, box, t.base))
             words.append(pieces)
@@ -146,17 +152,22 @@ class _Writer:
                     self.ledger["inline"].setdefault(number, []).append(name)
                     tall, drop = (t.picture[3] - t.picture[1]) / para.size, (t.picture[1] - t.base) / para.size
                     flush()
-                    html.append(f'<img src="{name}" alt="Symbol from page {n + 1}" '
-                                f'style="height:{tall:.2f}em;vertical-align:{drop:.2f}em"/>')
+                    leads = {self.book.jumps.get((n, i)) for i in t.ids} - {None}
+                    a, z = (f'<a href="wp:{leads.pop()}">', "</a>") if len(leads) == 1 else ("", "")
+                    html.append(f'{a}<img src="{name}" alt="Symbol from page {n + 1}" '
+                                f'style="height:{tall:.2f}em;vertical-align:{drop:.2f}em"/>{z}')
                     continue
                 runs = list(t.runs)
                 if k == 0 and w.dropped is not None:
                     last = runs[-1]
-                    runs[-1] = type(last)(last.text[:-1], last.bold, last.italic, last.shift)
+                    runs[-1] = replace(last, text=last.text[:-1])
+                behind = iter([i for i in t.ids if not (k == 0 and i == w.dropped) for _ in clean(self.chars[n][i].text)[0]])
                 for r in runs:
                     for c in r.text:
+                        jump = self.book.jumps.get((n, next(behind)))
                         c, shift = for_x4(c, r.shift) if self.kind == "x4" else (c, r.shift)
-                        flow.append(_Style(c, r.bold, r.italic, shift, t.link if self.kind != "x4" else ""))
+                        flow.append(_Style(c, r.bold, r.italic, shift, r.under,
+                                           f"wp:{jump}" if jump is not None else t.link if self.kind != "x4" else ""))
         flush()
         tag = f"h{min(6, para.level)}" if para.kind == "h" else "p"
         css = "" if para.kind in ("h", "p") else f' class="{para.kind}"'
@@ -164,9 +175,9 @@ class _Writer:
 
 
 def _sections(w: _Writer):
-    """[(heading or None, heading level, html)], and {PDF page: number of the section where it starts}"""
+    """[(heading or None, heading level, html)], {PDF page: number of the section where it starts}, and {item that a link leads to: its section}"""
     book, limit = w.book, w.kind == "x4"
-    out, number, begins = [["", 0, []]], 0, {}
+    out, number, begins, where = [["", 0, []]], 0, {}, {}
 
     def new(title, level):
         if out[-1][2]:
@@ -183,12 +194,18 @@ def _sections(w: _Writer):
                             or sum(map(len, out[-1][2])) > X4_LETTERS):
                 new("", 0)
             html = w.picture(number, i) if isinstance(i, Pic) else w.paragraph(number, i)
+            if small:
+                html = html.replace("<p>", '<p class="small">')
+            named = number in w.targets            # something in the book leads here
+            if named:
+                where[number] = len(out) - 1
+                html = re.sub(r"^<(\w+)", rf'<\1 id="i{number}"', html)
             if not small:                          # the first thing of each PDF page gets a name, so a page can be found
                 new_pages = sorted(({i.page} if isinstance(i, Pic) else {n for q in i.words for n, _ in q.pieces}) - set(begins))
                 begins.update(dict.fromkeys(new_pages, len(out) - 1))
-                html = "".join(f'<div id="page{n + 1}"></div>' for n in new_pages[:-1]) + (
-                    re.sub(r"^<(\w+)", rf'<\1 id="page{new_pages[-1] + 1}"', html) if new_pages else html)
-            out[-1][2].append(html.replace("<p>", '<p class="small">') if small else html)
+                html = "".join(f'<div id="page{n + 1}"></div>' for n in (new_pages if named else new_pages[:-1])) + (
+                    re.sub(r"^<(\w+)", rf'<\1 id="page{new_pages[-1] + 1}"', html) if new_pages and not named else html)
+            out[-1][2].append(html)
             number += 1
 
     put(book.items)
@@ -222,7 +239,7 @@ def _sections(w: _Writer):
             pictures = sum(h.count("<img") for h in s[2])
             if pictures:
                 s[2].append(f'<p class="wp-note">Pictures in this part: {pictures}</p>\n')
-    return out, begins
+    return out, begins, where
 
 
 def identifier(pdf, kind) -> str:
@@ -241,12 +258,14 @@ def write_epub(book: Book, pdf, path, kind="standard", greek=False, language="en
 
 def _write(w: _Writer, language):
     book = w.book
-    sections, begins = _sections(w)
+    sections, begins, where = _sections(w)
     title, lang = escape(book.title), escape(language)
     uid = identifier(w.pdf, w.kind)
     names = [f"part{k + 1:03}.xhtml" for k in range(len(sections))]
     space = 'xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops"'
+    lead = lambda m: f'<a href="{names[where[int(m[1])]]}#i{m[1]}">'
     for name, (head, _, html) in zip(names, sections):
+        html = [re.sub(r'<a href="wp:(\d+)">', lead, h) for h in html]
         w.files[name] = (f'{HEAD}<!DOCTYPE html>\n<html {space} xml:lang="{lang}" lang="{lang}"><head><title>{escape(head) or title}</title>'
                          f'<link rel="stylesheet" type="text/css" href="style.css"/></head>\n<body>\n{"".join(html)}</body></html>').encode()
     listed = [(n, h or book.title) for k, (n, (h, _, _)) in enumerate(zip(names, sections)) if h or k == 0]

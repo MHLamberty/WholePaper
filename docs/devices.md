@@ -23,4 +23,5 @@ What is different in this version:
 - Figures are grey and fit the screen. If the letters in a picture would be too small, the picture is followed by the same picture turned sideways, and very tall ones also by enlarged parts that overlap a little.
 - The built-in fonts have almost no Greek letters. A paragraph with signs the font cannot show becomes *picture text*: the words are cut from the PDF and laid out again to fit the screen. Nothing is retyped, but you cannot change the size.
 - If you use Literata, Gentium Book Plus or IBM Plex Serif on the X4, tick **My X4 font has Greek letters**. Fewer paragraphs then become pictures.
+- Links work from normal text, but not from picture text. CrossInk offers at most 16 links per page. Web addresses are not links.
 - Chapters are split into small files, because the device has little memory. "Pictures in this part" at the end of each lets you notice if one was skipped.

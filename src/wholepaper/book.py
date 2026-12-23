@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 
 from .checks import is_furniture
 from .inventory import Box
+from .jumps import find_jumps
 from .order import reading_order
 from .pages import PageData, unsure_letters
 from .text import Token
@@ -63,6 +64,7 @@ class Book:
     hyphens: list[str] = field(default_factory=list)
     unsure: dict[str, int] = field(default_factory=dict)      # letters in fonts of unknown style
     pages: list[PageData] = field(default_factory=list)
+    jumps: dict = field(default_factory=dict)       # letters that lead to another item of the book, see jumps.py
 
     def paras(self):
         return [i for i in self.items + self.details + self.notes if isinstance(i, Para)]
@@ -347,4 +349,5 @@ def make_book(pages: list[PageData], meta=None, title=None, authors=None) -> Boo
         if isinstance(i, Para) and i.kind == "h":
             number = re.match(r"(\d+(?:\.\d+)*)\.?\s", i.text())
             i.level = 1 if i.text() == book.title else min(5, 2 + number[1].count(".")) if number else 2
+    book.jumps = find_jumps(book)
     return book

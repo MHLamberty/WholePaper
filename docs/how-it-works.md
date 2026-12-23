@@ -9,11 +9,12 @@ Nothing may disappear without a word. So the program first writes down what is o
 1. **Inventory** (`inventory.py`). PDFium lists every character with its place, size, font and style. The page is also drawn, and every change of brightness is recorded as a mark. This needs no understanding of the layout, so nothing can be overlooked for being unusual. Signs drawn as something else than their stored text are found here (`looks.py`) and shown as pictures.
 2. **Layout** (`layout.py`). A small neural network (Docling's layout model, run with ONNX Runtime) draws boxes round text blocks, figures, tables and equations. It supplies boxes only, never text.
 3. **Repair** (`repair.py`). Boxes are fitted to the real letters and marks. Whatever no box covers is added: letters as text, everything else as pictures.
-4. **Words** (`text.py`). Letters become words with bold, italic, raised and lowered text. A word that this cannot show exactly becomes a small picture.
+4. **Words** (`text.py`). Letters become words with bold, italic, underlined, raised and lowered text. A thin line is an underline only if it clearly is one (`underline.py`). A word that this cannot show exactly becomes a small picture.
 5. **Page checks** (`checks.py`, `pages.py`). If anything on a page is still unaccounted for, the whole page is kept as one picture.
 6. **Book** (`order.py`, `book.py`). Pages are joined: columns, sentences that run on past a figure or page, hyphens at line ends, headings and running headers.
-7. **EPUB** (`epub.py`, `pictures.py`). Every picture is made from a recipe (page, box and scale), so it can be made again.
-8. **Final comparison** (`verify.py`). The finished file is opened again and compared with a second reading of the PDF.
+7. **Links** (`jumps.py`). Citations and mentions such as "Fig. 2" are compared with the reference list, the captions, the equation numbers and the headings. Links stored in the PDF are used too, but only if the words at the target agree with those of the link: in many papers the stored places are a line, a column or a whole page off.
+8. **EPUB** (`epub.py`, `pictures.py`). Every picture is made from a recipe (page, box and scale), so it can be made again.
+9. **Final comparison** (`verify.py`). The finished file is opened again and compared with a second reading of the PDF.
 
 ## The checks
 

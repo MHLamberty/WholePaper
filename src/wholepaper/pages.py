@@ -6,6 +6,7 @@ from dataclasses import dataclass, field, replace
 from .checks import Block, check, inside, unexplained
 from .inventory import Box, Char, comments, image_state, inventory, links
 from .repair import grow, repair
+from .underline import in_points
 from .text import Token, columns, odd_fonts, right_to_left, union, unstyled_fonts, words, written_downwards
 
 
@@ -30,6 +31,8 @@ class PageData:
     broken: int = 0             # images the PDF library cannot decode
     shading: int = 0            # coloured grounds and frames round text, not shown in the book
     comments: list[str] = field(default_factory=list)
+    places: list = field(default_factory=list)      # (box, Place) of links that lead to another part of the PDF
+    under: dict[int, Box] = field(default_factory=dict)      # underlines, by the character above
 
 
 def unsure_letters(chars) -> dict[str, int]:
@@ -80,6 +83,7 @@ def _read(inv, found) -> PageData:
                 home.setdefault(texts.index(best), []).append(c)
 
     page = PageData(index, inv.width, inv.height, inv.chars, hidden=sum(not c.visible for c in inv.chars))
+    page.under = in_points(inv)
     odd = odd_fonts([c for c in inv.chars if c.visible])
     unsure = unstyled_fonts([c for c in inv.chars if c.visible])
     parts = []
@@ -89,6 +93,7 @@ def _read(inv, found) -> PageData:
     source = inv.doc[index]
     areas = links(source, inv.doc)
     source.close()
+    web, page.places = [a for a in areas if isinstance(a[1], str)], [a for a in areas if not isinstance(a[1], str)]
     for b, chars in parts:
         if sum(not c.upright for c in chars) > len(chars) / 2 or written_downwards(chars) or sum(right_to_left(c.text) for c in chars) > len(chars) / 3:
             x0, y0, x1, y1 = union([c.box for c in chars])       # sideways, or a script this program cannot order yet
@@ -99,9 +104,9 @@ def _read(inv, found) -> PageData:
         marks = [r for r in crops if r.name == "rescue" and inside(r.box, near)
                  and r.box[3] - r.box[1] < 1.8 * size and r.box[2] - r.box[0] < max(12 * size, 0.3 * (b.box[2] - b.box[0]))]
         crops = [r for r in crops if r not in marks]
-        tokens = words(chars, [m.box for m in marks], odd, unsure)
-        if areas:
-            tokens = [replace(t, link=_link(t, inv.chars, areas)) for t in tokens]
+        tokens = words(chars, [m.box for m in marks], odd, unsure, page.under)
+        if web:
+            tokens = [replace(t, link=_link(t, inv.chars, web)) for t in tokens]
         page.texts.append(TextBlock(b.name, b.box, tokens, size))
     page.crops = crops
 

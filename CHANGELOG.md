@@ -6,4 +6,6 @@ First version.
 
 - Converts PDFs into EPUBs for common readers and for the Xteink X4.
 - Compares the finished EPUB with the PDF.
+- Links from citations to the reference list, and from mentions of figures, tables, equations and sections to their places.
+- Underlined words stay text.
 - App for Windows, macOS and Linux, and a command line.

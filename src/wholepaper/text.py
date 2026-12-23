@@ -23,6 +23,7 @@ class Run:
     bold: bool = False
     italic: bool = False
     shift: int = 0          # 1 raised, -1 lowered
+    under: bool = False
 
 
 @dataclass(frozen=True)
@@ -314,11 +315,11 @@ def _simple(chars, y, size, odd=frozenset()) -> bool:
     return True
 
 
-def _runs(chars, y, size):
+def _runs(chars, y, size, under=()):
     runs = []
     for c in chars:
         text, bold, italic = clean(c.text)
-        r = Run(text, bold or c.bold, italic or c.italic, _shift(c, y, size))
+        r = Run(text, bold or c.bold, italic or c.italic, _shift(c, y, size), c.id in under)
         if runs and replace(runs[-1], text="") == replace(r, text=""):
             runs[-1] = replace(r, text=runs[-1].text + text)
         else:
@@ -326,15 +327,16 @@ def _runs(chars, y, size):
     return tuple(runs)
 
 
-def words(chars: list[Char], marks=(), odd=None, unsure=frozenset()) -> list[Token]:
+def words(chars: list[Char], marks=(), odd=None, unsure=frozenset(), under=None) -> list[Token]:
     """Words in reading order. `marks` are boxes of drawn marks that belong to this text.
 
     `odd` names the fonts not to be believed; by default they are found from `chars`.
     `unsure` names fonts whose style is unknown: a lone symbol such as a tensor's C keeps its looks as a picture.
+    `under` holds the box of the underline of each underlined character.
     """
     if not chars:
         return []
-    out, marks = [], list(marks)
+    out, marks, under = [], list(marks), under or {}
     lines, odd = _lines(chars), odd_fonts(chars) if odd is None else odd
     home = {}
     for m in marks:
@@ -363,9 +365,11 @@ def words(chars: list[Char], marks=(), odd=None, unsure=frozenset()) -> list[Tok
         for g, box, drawn in items:
             pad = PICTURE_PAD
             hard = drawn or not _simple(g, y, size, odd) or any(c.id in lone for c in g)
+            if hard:                                  # the picture shows the underline too
+                box = union([box] + [under[c.id] for c in g if c.id in under])
             line.append(Token(
-                tuple(c.id for c in g), () if hard else _runs(g, y, size),
-                (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad) if hard else None, y, left=box[0]))
+                tuple(c.id for c in g), () if hard else _runs(g, y, size, under),
+                (box[0] - pad, box[1] - pad, box[2] + pad, box[3] + pad) if hard else None, y, left=min(c.box[0] for c in g) if g else box[0]))
         line[0] = replace(line[0], first=True)
         line[-1] = replace(line[-1], last=True)
         out += line

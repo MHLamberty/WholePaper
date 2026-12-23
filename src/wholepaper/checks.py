@@ -8,6 +8,7 @@ import numpy as np
 from scipy import ndimage
 
 from .inventory import EIGHT, S, Box, Char, Inventory, image_state, ink_without, px
+from .underline import underlined
 
 MIN_PIXELS = 4     # smaller leftovers are treated as rendering dust
 PAD = 2            # pixels added round each character, whose soft edges spread that far
@@ -67,6 +68,11 @@ def unexplained(inv: Inventory, blocks, text_ids=None, f=None) -> np.ndarray:
         for c in shared:
             x0, y0, x1, y1 = px(c.box, inv.height, left.shape, PAD)
             left[y0:y1, x0:x1] = bare[y0:y1, x0:x1]
+    under = underlined(inv)
+    for c in placed if under else ():
+        if c.id in under:        # the text is written with its underline
+            x0, y0, x1, y1 = under[c.id]
+            left[y0:y1, x0:x1] = False
     for b in crops:
         if b.name == "rule":     # shown by its own strip, so it does not tie together what it touches
             x0, y0, x1, y1 = px(b.box, inv.height, left.shape)

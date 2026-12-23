@@ -68,8 +68,8 @@ def test_underline_is_kept_and_a_journal_rule_is_not(tmp_path):
         c.line(100, 697, x, 697)
         c.line(60, 640, 550, 640)
         put(c, 60, 600, "Body text of the page.")
-    b, _, _ = made(tmp_path, (draw, [("text", (99, 698, 230, 710)), ("text", (58, 597, 300, 610))]))
-    assert any(p[1] < 697 < p[3] for p in pictures(b)) and not any(p[1] < 640 < p[3] for p in pictures(b))
+    b, text, problems = made(tmp_path, (draw, [("text", (99, 698, 230, 710)), ("text", (58, 597, 300, 610))]))
+    assert "<u>important words here</u>" in text and pictures(b) == [] and problems == []
 
 
 @pytest.mark.parametrize("code", ["0020", "00A0", "2009", "200B", "00AD", "D835", "202E", "FEFF"])
@@ -220,3 +220,13 @@ def test_small_gap_after_a_raised_number_is_no_missing_space(tmp_path, monkeypat
     monkeypatch.setattr(inventory, "characters", guess)
     _, text, problems = made(tmp_path, (draw, WIDE))
     assert "</sup>Department" in text and problems == []
+
+
+def test_raised_letter_close_to_a_space_does_not_fill_it(tmp_path):
+    """After a raised letter, pdfium adds line breaks of its own, so the letter is not the space's direct neighbour."""
+    def draw(c):
+        x = put(c, 60, 700, "the loss of amn", ("1", BODY, 7, 4))
+        put(c, x - 1.5, 700, " mutants grow")
+    b, text, problems = made(tmp_path, (draw, WIDE))
+    assert not any("\ufffd" in c.text for c in b.pages[0].chars) and problems == []
+    assert "mutants grow" in text

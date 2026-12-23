@@ -21,7 +21,8 @@ The tests draw their own small PDFs. They need neither the layout model nor real
 |---|---|
 | `src/wholepaper/` | The converter |
 | `inventory.py`, `layout.py`, `repair.py` | Record everything on a page, find its blocks, add what the layout model missed |
-| `text.py`, `order.py`, `book.py` | Letters to words, reading order, pages to a book |
+| `text.py`, `underline.py`, `order.py`, `book.py` | Letters to words, reading order, pages to a book |
+| `jumps.py` | Links from citations and mentions to their targets |
 | `pictures.py`, `epub.py` | Crop and size the pictures, write the EPUB |
 | `checks.py`, `verify.py`, `looks.py` | The checks |
 | `cli.py`, `app/` | The command line and the window |

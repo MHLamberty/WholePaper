@@ -106,37 +106,40 @@ def _structure(z, problems):
 
 def _stream(pages):
     """Every letter (text, bold, italic, shift) and picture in the EPUB, in reading order,
-    and the positions in that list that have a space in front."""
-    out, spaces = [], set()
+    the positions in that list that have a space in front, and the positions of underlined letters."""
+    out, spaces, lined = [], set(), set()
 
-    def walk(e, bold, italic, shift):
+    def walk(e, bold, italic, shift, under=False):
         if "wp-note" in (e.get("class") or ""):        # the program's own remarks
             return
         tag = e.tag.removeprefix(X)
-        bold, italic = bold or tag == "b", italic or tag == "i"
+        bold, italic, under = bold or tag == "b", italic or tag == "i", under or tag in ("u", "a")
         shift = {"sup": 1, "sub": -1}.get(tag, shift)
         if tag == "img":
             out.append(e.get("src"))
-        add(e.text, bold, italic, shift)
+        add(under, e.text, bold, italic, shift)
         for child in e:
-            walk(child, bold, italic, shift)
-            add(child.tail, bold, italic, shift)
+            walk(child, bold, italic, shift, under)
+            add(under, child.tail, bold, italic, shift)
 
-    def add(text, *style):
+    def add(under, text, *style):
         for c in text or "":
             if c.isspace():
                 spaces.add(len(out))
             else:
+                if under:
+                    lined.add(len(out))
                 out.append((c, *style))
 
     for tree in pages.values():
         walk(tree.find(X + "body"), False, False, 0)
-    return out, spaces
+    return out, spaces, lined
 
 
 def _expected(book, ledger, fresh, problems):
     """What the EPUB should contain, from a second reading of the PDF."""
-    out, written, spaced = [], {p.index: set() for p in book.pages}, {}
+    out, written, spaced, lined = [], {p.index: set() for p in book.pages}, {}, set()
+    under = {p.index: p.under for p in book.pages}
     for number, item in enumerate(book.items + book.details + book.notes):
         placed = ledger["placed"].get(number)
         if isinstance(item, Pic):
@@ -197,9 +200,11 @@ def _expected(book, ledger, fresh, problems):
                             shift = shifts[at]
                             if ledger["kind"] == "x4":
                                 x, shift = ("TM", 1) if x == "\u2122" and not shift else (X4_SIGNS.get(x, x), shift)
+                            if i in under[n]:
+                                lined |= set(range(len(out), len(out) + len(x)))
                             out += [(y, bold or c.bold, italic or c.italic, shift) for y in x]
                     at += len(text)
-    return out, written, spaced
+    return out, written, spaced, lined
 
 
 def _check_dropped(chars, i, page, problems):
@@ -227,17 +232,19 @@ def verify(path, book: Book, ledger, pdf, pages_wanted=None) -> Result:
         return r
     with z:
         pages = _structure(z, r.problems)
-        got, spaces = _stream(pages)
+        got, spaces, got_lined = _stream(pages)
         fresh = {}
         for p in book.pages:
             fresh[p.index], _ = read_characters(src.doc, p.index)
-        want, written, spaced = _expected(book, ledger, fresh, r.problems)
+        want, written, spaced, lined = _expected(book, ledger, fresh, r.problems)
         if got != want:
             k = next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
             near = "".join(x if len(x) == 1 else "" for x in (w[0] for w in want[max(0, k - 25):k]))
             r.problems.append(f"the EPUB differs from the PDF after '{near}': expected {_say(want[k] if k < len(want) else None)}, "
                               f"found {_say(got[k] if k < len(got) else None)}")
         else:
+            if lined - got_lined:
+                r.problems.append(f"{len(lined - got_lined)} letters have lost their underline")
             wrong = [k for k, space in spaced.items() if space != (k in spaces)]
             if wrong:
                 near = lambda k: "".join(("_" if j == k else "") + (w if isinstance(w, str) else w[0])

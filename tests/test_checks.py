@@ -7,6 +7,7 @@ from papers import BODY, BUILDERS, H, trimmed
 from wholepaper.checks import Block, check, is_furniture
 from wholepaper.inventory import inventory, open_pdf, whole_letter
 from wholepaper.repair import repair
+from wholepaper.underline import underlined
 
 LINE = "the mean value x of the sample was 10 m and the rest"
 
@@ -31,7 +32,6 @@ def rule(c, x0, y0, x1, y1, w=0.4):
 
 MARKS = {
     "overbar": lambda c, x, w: rule(c, x, 606.6, x + w, 606.6),
-    "underline": lambda c, x, w: rule(c, x, 598.6, x + w, 598.6),
     "strike": lambda c, x, w: rule(c, x - 1, 602.5, x + w + 1, 602.5),
     "drawn_minus": lambda c, x, w: rule(c, x + w + 0.8, 603, x + w + 2.6, 603),
     "dot_accent": lambda c, x, w: c.circle(x + w / 2, 607.4, 0.5, stroke=0, fill=1),
@@ -48,6 +48,13 @@ def test_plain_line_raises_no_alarm(tmp_path):
 def test_tiny_mark_against_a_letter(tmp_path, name):
     inv, blocks = page_with(tmp_path / "a.pdf", MARKS[name])
     assert check(inv, blocks).ink_regions
+
+
+def test_underline_is_known_by_its_letter(tmp_path):
+    inv, blocks = page_with(tmp_path / "a.pdf", lambda c, x, w: rule(c, x, 598.6, x + w, 598.6))
+    assert "".join(inv.chars[i].text for i in underlined(inv)) == "x" and not check(inv, blocks).any
+    others = {c.id for c in inv.chars if c.id not in underlined(inv)}
+    assert check(inv, blocks, others).any                # a letter not written as text does not answer for its line
 
 
 @pytest.mark.parametrize("grey", [0.90, 0.94, 0.96, 0.97, 0.98, 0.99])

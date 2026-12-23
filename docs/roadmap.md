@@ -8,7 +8,7 @@ What is planned, in rough order. There are no dates. Ideas are welcome as an [is
 - **Make scanned pages readable on a small screen.** Cut out the words and lay them out again, so that a scanned page is no longer one picture.
 - **Text recognition for scans**, only as an extra layer for searching. Check 5 will compare it with the page. The pictures of the words stay in the book.
 - **Fewer pictures of text on the X4** in papers with much mathematics.
-- **Links** from citations, figures and equations to their targets and back.
+- **Links for raised citation numbers** in PDFs that contain no links of their own.
 - **Fix a book by hand:** change the kind, order or edge of a block in the comparison view, then build and check the book again.
 - **Signed downloads** for Windows and macOS.
 - **Tests on real devices:** Xteink X4, iPad, Kindle and Kobo.
