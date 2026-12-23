@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WholePaper</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <img src="icon.svg" alt="" width="30" height="30">
+  <h1>WholePaper</h1>
+  <button class="plain" id="help-open" type="button">How to send to your e-reader</button>
+  <button class="plain" id="quit" type="button">Quit</button>
+</header>
+
+<div id="offline" class="banner bad" hidden>WholePaper has closed. Open it again from its icon to carry on.</div>
+<div id="model" class="banner" hidden>
+  <div><strong id="model-title"></strong><p id="model-text"></p><progress id="model-bar" hidden></progress></div>
+  <button id="model-get" class="main" type="button">Download it now</button>
+</div>
+
+<main>
+  <section class="papers" aria-labelledby="papers-title">
+    <div class="bar">
+      <h2 id="papers-title">Papers</h2>
+      <button id="add-files" type="button">Add PDFs</button>
+      <button id="add-folder" type="button">Add a folder</button>
+      <span class="space"></span>
+      <button id="clear" class="plain" type="button" hidden>Clear finished</button>
+    </div>
+    <div id="empty" class="empty">
+      <p class="lead">Drop PDFs or a folder anywhere in this window</p>
+      <p>Each paper becomes an EPUB. WholePaper then compares the EPUB with the PDF, letter by letter and picture by picture, and tells you if a letter or picture is missing. It cannot check the reading order, or letters that the PDF itself stores wrongly.</p>
+    </div>
+    <ol id="list" class="list"></ol>
+  </section>
+
+  <aside class="choices" aria-label="Choices">
+    <form id="choices">
+      <fieldset>
+        <legend>Make EPUBs for</legend>
+        <label class="tick"><input type="checkbox" name="kind" value="standard"><span>iPad, Kindle, Kobo, phone, computer<small>Full-size colour figures, text you can resize</small></span></label>
+        <label class="tick"><input type="checkbox" name="kind" value="x4"><span>Xteink X4 with CrossInk<small>Grey figures sized for the small screen</small></span></label>
+        <p id="kinds-error" class="error" role="alert"></p>
+        <label class="tick inner" id="greek-row"><input type="checkbox" name="greek"><span>My X4 font has Greek letters<small>True for Literata, Gentium Book Plus and IBM Plex Serif</small></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Save to</legend>
+        <div class="path"><input id="export" name="export" aria-label="Folder for the EPUBs" aria-describedby="export-error" spellcheck="false" autocomplete="off"><button id="export-pick" type="button">Choose</button></div>
+        <p id="export-error" class="error" role="alert"></p>
+        <label class="tick"><input type="checkbox" name="beside"><span>Save next to each PDF instead<small>Dropped files still go to the folder above</small></span></label>
+      </fieldset>
+      <fieldset>
+        <legend>Name each EPUB after</legend>
+        <label class="tick"><input type="radio" name="name_by" value="file"><span>The PDF file</span></label>
+        <label class="tick"><input type="radio" name="name_by" value="title"><span>The paper's title</span></label>
+      </fieldset>
+      <details>
+        <summary>More choices</summary>
+        <label class="field">Language of the papers<select name="language"></select></label>
+        <label class="tick"><input type="checkbox" name="keep_unverified"><span>Keep EPUBs that fail a check<small>Saved with UNVERIFIED in the file name</small></span></label>
+      </details>
+    </form>
+    <div class="go">
+      <p id="sum" aria-live="polite"></p>
+      <button id="stop" type="button" hidden>Stop all</button>
+      <button id="start" class="main" type="button" disabled>Convert</button>
+    </div>
+  </aside>
+</main>
+
+<div id="drop" class="drop" hidden><p>Drop to add</p></div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<dialog id="compare" class="compare" aria-labelledby="compare-title">
+  <header>
+    <h2 id="compare-title"></h2>
+    <div class="switch" id="compare-kinds" role="group" aria-label="Which EPUB"></div>
+    <label>PDF page <input id="compare-page" type="number" min="1" value="1"> <span id="compare-of"></span></label>
+    <button id="compare-prev" type="button" aria-label="Previous PDF page">‹</button>
+    <button id="compare-next" type="button" aria-label="Next PDF page">›</button>
+    <button id="compare-close" type="button">Close</button>
+  </header>
+  <p id="compare-error" class="error" role="alert"></p>
+  <div class="switch views" role="group" aria-label="Which side"><button type="button" id="view-pdf" aria-pressed="false">PDF</button><button type="button" id="view-epub" aria-pressed="true">EPUB</button></div>
+  <div class="sides epub">
+    <figure><figcaption>PDF</figcaption><div class="sheet"><img id="compare-pdf" alt=""><p id="compare-wait">Drawing the page…</p></div></figure>
+    <figure><figcaption>EPUB <select id="compare-part" aria-label="Part of the EPUB"></select></figcaption><iframe id="compare-epub" title="The finished EPUB"></iframe></figure>
+  </div>
+</dialog>
+
+<dialog id="details" aria-labelledby="details-title">
+  <form method="dialog">
+    <h2 id="details-title">Title and authors</h2>
+    <p>Your e-reader shows these in its library. Leave a field empty to use what the PDF says.</p>
+    <label class="field">Title<input id="details-name" maxlength="500"></label>
+    <label class="field">Authors<input id="details-authors" maxlength="500"></label>
+    <div class="buttons"><button type="button" class="cancel">Cancel</button><button id="details-save" class="main" value="save">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="unlock" aria-labelledby="unlock-title">
+  <form method="dialog">
+    <h2 id="unlock-title">This PDF needs its password</h2>
+    <p>It is used for this conversion only and is not saved.</p>
+    <label class="field">Password<input id="unlock-word" type="password" autocomplete="off"></label>
+    <div class="buttons"><button type="button" class="cancel">Cancel</button><button class="main" value="save">Convert</button></div>
+  </form>
+</dialog>
+
+<dialog id="help" aria-labelledby="help-title">
+  <form method="dialog">
+    <h2 id="help-title">How to send to your e-reader</h2>
+    <dl>
+      <dt>iPad and iPhone</dt><dd>Send yourself the .epub with AirDrop, Files or email. Tap it and choose Books.</dd>
+      <dt>Kindle</dt><dd>Use Amazon's Send to Kindle page or app with the .epub. Amazon converts it on its side, so look through equations and tables once.</dd>
+      <dt>Kobo and other e-readers</dt><dd>Connect the cable, press the Copy button of a finished paper and choose the e-reader.</dd>
+      <dt>Xteink X4 with CrossInk</dt><dd>Use the file ending in .x4.epub. Put the memory card in this computer, press the Copy button and choose the card.</dd>
+    </dl>
+    <div class="buttons"><button class="main" value="ok">Close</button></div>
+  </form>
+</dialog>
+</body>
+</html>

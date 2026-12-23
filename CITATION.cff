@@ -1,0 +1,8 @@
+cff-version: 1.2.0
+message: If WholePaper helps your research, you can cite it like this.
+title: "WholePaper: research paper PDFs to EPUBs, checked for lost content"
+type: software
+authors:
+  - name: The WholePaper contributors
+version: 0.1.0
+license: Apache-2.0

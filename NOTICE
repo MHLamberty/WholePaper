@@ -1,0 +1,18 @@
+WholePaper
+Copyright 2026 The WholePaper contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The Windows and macOS downloads also contain the following work, each under its own licence.
+The licence texts are in the "licences" folder of the download.
+
+  Python                       PSF License Version 2
+  Tcl/Tk                       Tcl/Tk License (BSD style)
+  pypdfium2 and PDFium         BSD-3-Clause and Apache-2.0
+  ONNX Runtime                 MIT
+  NumPy, SciPy                 BSD-3-Clause
+  Pillow                       MIT-CMU
+  Docling layout model "docling-layout-heron-onnx"
+                               Apache-2.0, https://huggingface.co/docling-project/docling-layout-heron-onnx
+
+The layout model finds text blocks, figures, tables and equations on a page. It never supplies text.

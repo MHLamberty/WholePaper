@@ -1,0 +1,32 @@
+name: Something is missing or wrong in a book
+description: Text, a symbol or a figure of the PDF is missing, changed or in the wrong place.
+labels: [lost content]
+body:
+  - type: markdown
+    attributes:
+      value: This is the most serious kind of fault here, so thank you for reporting it. Please do not attach a paper that you may not share.
+  - type: input
+    id: paper
+    attributes:
+      label: The paper
+      description: A DOI or link if it is open access. Otherwise the publisher and year.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong, and on which page of the PDF?
+      description: A screenshot of the same place in the PDF and in the book helps most.
+    validations:
+      required: true
+  - type: textarea
+    id: said
+    attributes:
+      label: What did WholePaper say?
+      description: Copy the text from the paper's card, or the output of the command.
+  - type: input
+    id: version
+    attributes:
+      label: WholePaper version, computer and e-reader
+    validations:
+      required: true

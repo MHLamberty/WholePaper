@@ -1,0 +1,21 @@
+name: Another problem or an idea
+description: The program does not start, stops, is slow, or could be better.
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: "Windows: %LOCALAPPDATA%\\WholePaper\\problems.log. Mac: ~/Library/Application Support/WholePaper/problems.log. Remove names you do not want to share."
+      render: text
+  - type: input
+    id: version
+    attributes:
+      label: WholePaper version and computer
+    validations:
+      required: true

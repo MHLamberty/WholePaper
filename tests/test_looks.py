@@ -1,0 +1,66 @@
+"""Signs whose drawing differs from their text must not be believed."""
+from pathlib import Path
+
+import pytest
+import reportlab
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
+from simple import BODY, BOLD, ITALIC, page, put
+from wholepaper.text import words
+
+FONTS = Path(reportlab.__file__).parent / "fonts"
+
+
+def liar(name, **swaps):
+    """A font that draws other signs than its text says, like some publishers' fonts."""
+    font = TTFont(name, str(FONTS / "Vera.ttf"))
+    glyphs = font.face.charToGlyph
+    font.face.charToGlyph = dict(glyphs) | {ord(a): glyphs[ord(b)] for a, b in swaps.items()}
+    font.face.name = name.encode()                    # or reportlab uses one font file for both
+    pdfmetrics.registerFont(font)
+    return name
+
+
+def believed(chars):
+    return "".join(c.text for c in chars)
+
+
+@pytest.mark.parametrize("says, draws", [("7", "±"), ("1", "°"), ("=", "/"), ("&", "©"), ("a", "≠"), ("o", "<"), ("-", "÷"), ("n", "*")])
+def test_wrong_signs_are_not_believed(tmp_path, says, draws):
+    font = liar(f"{'Adv' if says == 'a' else ''}Liar{ord(says)}", **{says: draws})      # stricter with that maker
+    inv = page(tmp_path / "a.pdf", lambda c: put(c, 80, 600, "an angle of ", (says, font, 10, 0), " 30 follows"))
+    assert believed(inv.chars) == "anangleof\ufffd30follows"
+    assert any(t.picture for t in words(inv.chars, []))
+
+
+@pytest.mark.parametrize("font", [BODY, ITALIC, BOLD, "Greek", "Times-Roman", "Times-Italic", "Times-Bold", "Helvetica", "Courier"])
+def test_right_signs_are_believed(tmp_path, font):
+    text = "".join(map(chr, range(33, 127)))
+    inv = page(tmp_path / "a.pdf", lambda c: [put(c, 60, 700 - 40 * k, *[p for ch in text[k:k + 24] for p in ((ch, font, 11, 0), (" ", font, 11, 0))])
+                                              for k in range(0, len(text), 24)])
+    assert sorted(believed(inv.chars)) == sorted(text)
+
+
+def test_letters_of_a_ligature_are_believed(tmp_path):
+    from dataclasses import replace
+    from wholepaper.inventory import open_pdf
+    from wholepaper.looks import misdrawn
+    inv = page(tmp_path / "a.pdf", lambda c: put(c, 80, 600, "a ± b"))
+    chars = [c for c in inv.chars if c.text != "±"]
+    one = next(c for c in inv.chars if c.text == "±")
+    both = [replace(one, text="7", id=90), replace(one, text="1", id=91)]           # as PDFium reports one drawing for two letters
+    assert misdrawn(open_pdf(tmp_path / "a.pdf")[0], chars + both) == set()
+    assert misdrawn(open_pdf(tmp_path / "a.pdf")[0], chars + both[:1]) == {90}
+
+
+def test_white_letters_on_black_are_believed(tmp_path):
+    def draw(c):
+        c.rect(70, 590, 300, 30, fill=1)
+        c.setFillGray(1)
+        put(c, 80, 600, "WHITE on black: 7 = 7")
+    assert believed(page(tmp_path / "a.pdf", draw).chars) == "WHITEonblack:7=7"
+
+
+def test_small_raised_and_large_signs_are_believed(tmp_path):
+    inv = page(tmp_path / "a.pdf", lambda c: put(c, 80, 600, "x", ("2,7*", BODY, 5, 4), " and ", ("(", BODY, 30, -5), "a+b", (")", BODY, 30, -5)))
+    assert "\ufffd" not in believed(inv.chars)

@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+/build/
+/dist/
+*.egg-info/
+/model/
+/books/
+.wholepaper-*.part
+.DS_Store
+Thumbs.db
+# Papers and books are often under copyright. Never commit them.
+*.pdf
+*.epub
