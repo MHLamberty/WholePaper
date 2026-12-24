@@ -97,16 +97,48 @@ Run $Setup @('/S', "`"/D=$to`"")
 Run (Join-Path $to 'Uninstall.exe') @('/uninstall', '/S')
 
 # The window, pressed by hand as it were: Install, then "Open it".
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$auto = [Windows.Automation.AutomationElement]
+# Straight to the button, because UI Automation finds it but may refuse to press it ("Unsupported Pattern").
+Add-Type -TypeDefinition @'
+using System; using System.Collections.Generic; using System.Runtime.InteropServices; using System.Text;
+public static class Buttons
+{
+    delegate bool Each(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Each each, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessage(IntPtr window, uint message, IntPtr size, StringBuilder text);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
+    static string Text(IntPtr window) { var s = new StringBuilder(500); SendMessage(window, 0x000D, (IntPtr)500, s); return s.ToString(); }       // WM_GETTEXT
+    static string Class(IntPtr window) { var s = new StringBuilder(200); GetClassName(window, s, 200); return s.ToString(); }
+
+    // Presses the button and returns null, or returns every text in the windows of that program.
+    public static string Press(int process, string label)
+    {
+        var seen = new List<string>(); IntPtr found = IntPtr.Zero;
+        Each child = (w, d) =>
+        {
+            string text = Text(w);
+            if (text != "") seen.Add(text);
+            if (text == label && Class(w).ToUpperInvariant().Contains("BUTTON") && IsWindowVisible(w) && IsWindowEnabled(w)) found = w;
+            return true;
+        };
+        EnumWindows((w, d) => { uint p; GetWindowThreadProcessId(w, out p); if (p == process && IsWindowVisible(w)) EnumChildWindows(w, child, IntPtr.Zero); return true; }, IntPtr.Zero);
+        if (found == IntPtr.Zero) return string.Join(" | ", seen);
+        PostMessage(found, 0x00F5, IntPtr.Zero, IntPtr.Zero);       // BM_CLICK
+        return null;
+    }
+}
+'@
 function Press($id, $label) {
     foreach ($n in 1..240) {
-        $w = $auto::RootElement.FindFirst('Children', (New-Object Windows.Automation.PropertyCondition $auto::ProcessIdProperty, $id))
-        $b = if ($w) { $w.FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition $auto::NameProperty, $label)) }
-        if ($b -and $b.Current.IsEnabled) { $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); return }
+        $seen = [Buttons]::Press($id, $label)
+        if ($null -eq $seen) { return }
         Start-Sleep -Milliseconds 500
     }
-    throw "FAILED: no button '$label'"
+    throw "FAILED: no button '$label', only: $seen"
 }
 $p = Start-Process $Setup "`"/D=$to`"" -PassThru
 Press $p.Id 'Install'
