@@ -34,4 +34,4 @@ Not listed: the colour of text, and thin lines that only separate parts of a pag
 - **Bold and italic** can be missing where the PDF does not name them.
 - **Watermarks across the text** appear as extra pictures between paragraphs.
 - **Very large pages**, beyond about three A0 posters, are refused.
-- **Speed** is several seconds per page, and each page read at the same time needs about 2 GB of memory.
+- **Speed** is a few seconds per page. Up to five pages are read at the same time. Each needs about 0.8 GB of free memory, and 1.5 GB is left for other programs, so conversion is fastest with about 5.5 GB free.

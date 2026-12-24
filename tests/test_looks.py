@@ -64,3 +64,18 @@ def test_white_letters_on_black_are_believed(tmp_path):
 def test_small_raised_and_large_signs_are_believed(tmp_path):
     inv = page(tmp_path / "a.pdf", lambda c: put(c, 80, 600, "x", ("2,7*", BODY, 5, 4), " and ", ("(", BODY, 30, -5), "a+b", (")", BODY, 30, -5)))
     assert "\ufffd" not in believed(inv.chars)
+
+
+def test_each_sign_is_drawn_only_once_for_all_comparisons(monkeypatch):
+    from collections import Counter
+    from wholepaper import looks
+    drawn, draw = Counter(), looks._drawing
+    monkeypatch.setattr(looks, "_drawing", lambda ch: drawn.update(ch) or draw(ch))
+    for f in vars(looks).values():
+        if hasattr(f, "cache_clear"):
+            f.cache_clear()
+    for ch in "abcdefgh":
+        ink, above = draw(ch)
+        own, more = looks.judge(ch, ink, above, looks.EM / 120)
+        assert own > 0.8 and more < 0
+    assert set("abcdefgh=") <= set(drawn) and max(drawn.values()) == 1

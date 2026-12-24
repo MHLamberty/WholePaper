@@ -127,6 +127,44 @@ def test_two_kinds_at_once_give_the_same_books(tmp_path, fake, monkeypatch):
     assert len(list((tmp_path / "both").iterdir())) == 2
 
 
+def test_the_pdf_is_read_again_once_for_both_kinds(tmp_path, fake, monkeypatch):
+    from wholepaper import verify
+    read, again = [], verify.read_characters
+    monkeypatch.setattr(verify, "read_characters", lambda doc, index: read.append(index) or again(doc, index))
+    done = c.convert(pages(tmp_path / "a.pdf", 3), tmp_path / "out", "", ("standard", "x4"), jobs=1)
+    assert done.ok and read == [0, 1, 2]
+
+
+@pytest.mark.parametrize("cores", [1, 8])
+def test_a_wrong_letter_is_found_in_both_kinds(tmp_path, fake, monkeypatch, cores):
+    """The second reading must come from the PDF, never from the first one."""
+    from dataclasses import replace
+    first = c.read_pdf
+
+    def misread(*a):
+        data, meta = first(*a)
+        token = data[2].texts[0].tokens[0]
+        run = token.runs[0]
+        data[2].texts[0].tokens[0] = replace(token, runs=[replace(run, text="X" + run.text[1:]), *token.runs[1:]])
+        data[2].chars[0] = replace(data[2].chars[0], text="X")
+        return data, meta
+    monkeypatch.setattr(c, "read_pdf", misread)
+    monkeypatch.setattr(c, "free_memory", lambda: None)
+    monkeypatch.setattr(c.os, "cpu_count", lambda: cores)
+    done = c.convert(pages(tmp_path / "a.pdf", 5), tmp_path / "out", "", ("standard", "x4"), jobs=1)
+    assert not done.files
+    assert all(any("differs from the PDF" in p for p in r.problems) for r in done.results.values()) and len(done.results) == 2
+
+
+def test_one_kind_is_also_checked_by_several_helpers(tmp_path, fake, monkeypatch):
+    pdf, pools, real = pages(tmp_path / "a.pdf", 5), [], c.ProcessPoolExecutor
+    monkeypatch.setattr(c, "ProcessPoolExecutor", lambda n, *a: pools.append(n) or real(n, *a))
+    monkeypatch.setattr(c, "free_memory", lambda: None)
+    monkeypatch.setattr(c.os, "cpu_count", lambda: 12)
+    done = c.convert(pdf, tmp_path / "out", "", ("standard",), jobs=1)
+    assert done.ok and pools == [4]
+
+
 def test_a_helper_that_dies_does_not_stop_the_paper(tmp_path, fake, monkeypatch):
     class Dead:
         def __init__(self, *a): pass

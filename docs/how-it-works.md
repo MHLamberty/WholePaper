@@ -14,7 +14,7 @@ Nothing may disappear without a word. So the program first writes down what is o
 6. **Book** (`order.py`, `book.py`). Pages are joined: columns, sentences that run on past a figure or page, hyphens at line ends, headings and running headers.
 7. **Links** (`jumps.py`). Citations and mentions such as "Fig. 2" are compared with the reference list, the captions, the equation numbers and the headings. Links stored in the PDF are used too, but only if the words at the target agree with those of the link: in many papers the stored places are a line, a column or a whole page off.
 8. **EPUB** (`epub.py`, `pictures.py`). Every picture is made from a recipe (page, box and scale), so it can be made again.
-9. **Final comparison** (`verify.py`). The finished file is opened again and compared with a second reading of the PDF.
+9. **Final comparison** (`verify.py`). The finished file is opened again and compared with a second reading of the PDF. Several helper processes share that reading, and all versions of the book are compared with it. It never uses anything from the first reading.
 
 ## The checks
 

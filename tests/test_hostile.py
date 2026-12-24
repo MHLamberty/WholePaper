@@ -1,4 +1,5 @@
 """PDFs that are odd, damaged or made to do harm. Each case once broke the program or its book."""
+import os
 import re
 import zipfile
 from concurrent.futures.process import BrokenProcessPool
@@ -204,6 +205,23 @@ def test_fewer_pages_at_once_when_memory_is_short(monkeypatch):
     assert reader.workers(50)[0] == 5
     monkeypatch.setattr(reader, "free_memory", lambda: None)
     assert reader.workers(50)[0] >= 1
+
+
+def test_an_ordinary_laptop_reads_several_pages_at_once(monkeypatch):
+    monkeypatch.setattr(reader.os, "cpu_count", lambda: 16)
+    monkeypatch.setattr(reader, "free_memory", lambda: 5e9)
+    assert reader.workers(50)[0] == 4
+    assert reader.workers(50, largest=20e6)[0] == 1          # posters need far more
+
+
+@pytest.mark.parametrize("own, used", [(None, "1"), ("3", "3")])
+def test_helpers_do_not_reserve_memory_for_every_processor(own, used):
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"} | {"PYTHONPATH": "src"} | ({"OPENBLAS_NUM_THREADS": own} if own else {})
+    out = subprocess.run([sys.executable, "-c", "import wholepaper, sys, os; print('numpy' in sys.modules, os.environ['OPENBLAS_NUM_THREADS'])"],
+                         env=env, capture_output=True, text=True, timeout=60)
+    assert out.stdout.split() == ["False", used], out.stderr
 
 
 def test_free_memory_is_a_sensible_number():

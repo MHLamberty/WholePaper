@@ -72,18 +72,25 @@ def _drawing(ch):
 
 
 @lru_cache(maxsize=None)
+def _sign(ch):
+    return _drawing(ch)
+
+
+@lru_cache(maxsize=None)
+def _model(ch, slant, any_size):
+    """One character of that typeface, ready to be compared."""
+    ink, above = _sign(ch)
+    leaning = np.zeros((ink.shape[0], ink.shape[1] + ink.shape[0] // 4 + 1))
+    for y, row in enumerate(ink):
+        k = round(slant * (ink.shape[0] - y))
+        leaning[y, k:k + len(row)] = row
+    return _soft(_filled(leaning) if any_size else _place(leaning, above, EM / 120)).ravel()
+
+
+@lru_cache(maxsize=None)
 def _models(signs, any_size):
     """One column for each sign drawn upright, then one for each drawn slanted."""
-    columns = []
-    for slant in (0, 0.22):
-        for ch in signs:
-            ink, above = _drawing(ch)
-            leaning = np.zeros((ink.shape[0], ink.shape[1] + ink.shape[0] // 4 + 1))
-            for y, row in enumerate(ink):
-                k = round(slant * (ink.shape[0] - y))
-                leaning[y, k:k + len(row)] = row
-            columns.append(_soft(_filled(leaning) if any_size else _place(leaning, above, EM / 120)).ravel())
-    return np.array(columns).T
+    return np.array([_model(ch, slant, any_size) for slant in (0, 0.22) for ch in signs]).T
 
 
 STILL = ((0, 0),)

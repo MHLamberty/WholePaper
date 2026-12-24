@@ -14,7 +14,9 @@ from .inventory import metadata, open_pdf, unlock
 from .layout import Engine, single
 from .pages import PageData, read_page
 
-PER_JOB = 2e9        # memory that one helper process needs
+PER_JOB = 0.8e9      # memory that one helper process needs
+PER_POINT = 60       # and more for each square point of the largest page
+SPARE = 1.5e9        # memory left for other programs
 _open = {}
 
 
@@ -55,10 +57,10 @@ def free_memory() -> float | None:
         return None
 
 
-def workers(pages, jobs=None) -> tuple[int, int]:
-    """How many pages to read at once, and threads for each. Leaves some of the computer free."""
+def workers(pages, jobs=None, largest=0.0) -> tuple[int, int]:
+    """How many pages to read at once, and threads for each. Leaves some of the computer free. `largest` is a page's area."""
     cores, memory = os.cpu_count() or 2, free_memory()
-    room = 5 if memory is None else max(1, int((memory - 1.5e9) // PER_JOB))
+    room = 5 if memory is None else max(1, int((memory - SPARE) // (PER_JOB + PER_POINT * largest)))
     jobs = min(jobs or max(1, min(5, cores // 4, room)), pages)
     return jobs, max(1, min(4, cores // (2 * jobs)))
 
@@ -69,7 +71,8 @@ def read_pdf(path, model, jobs=None, pages=None, progress=lambda done, total, pa
     doc = open_pdf(path)
     numbers = list(range(len(doc)))[:pages]
     meta = metadata(doc)
-    jobs, threads = workers(len(numbers), jobs)
+    sizes = [doc.get_page_size(n) for n in numbers]
+    jobs, threads = workers(len(numbers), jobs, max((w * h for w, h in sizes), default=0.0))
     out = []
     progress(0, len(numbers))
     if jobs == 1:

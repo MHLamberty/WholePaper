@@ -15,13 +15,14 @@ import pypdfium2.raw as raw
 
 from .book import Book, make_book
 from .epub import identifier, write_epub
-from .inventory import unlock
+from .inventory import open_pdf, unlock
 from .paths import place, safe_name
-from .reader import free_memory, read_pdf, stop_with_parent
-from .verify import Result, verify
+from .reader import PER_JOB, PER_POINT, SPARE, free_memory, read_pdf, stop_with_parent
+from .verify import Result, read_again, verify
 
 LARGEST = 4800 ** 2         # square points: three times an A0 poster
 AT_ONCE_FROM = 4      # pages; for less, starting another process takes longer than it saves
+MOST_HELPERS = 6      # that write and check
 ENDING = {"standard": ".epub", "x4": ".x4.epub"}
 
 
@@ -116,24 +117,42 @@ def convert(pdf, folder, model, kinds=("standard",), *, greek=False, allow_unver
     return report
 
 
-def _make(book, pdf, draft, kind, greek, language, pages, password=None, told=lambda stage: None) -> Result:
-    """Write one kind of EPUB and compare it with the PDF."""
+_open = {}
+
+
+def _start(pdf, password):
+    stop_with_parent()
     unlock(pdf, password)
-    told("writing")
-    ledger = write_epub(book, pdf, draft, kind, greek, language)
-    told("checking")
-    return verify(draft, book, ledger, pdf, pages)
+    _open["doc"] = open_pdf(pdf)
+
+
+def _again(index):
+    return read_again(_open["doc"], [index])
+
+
+def _helpers(book) -> int:
+    """How many processes to write and check a book with. One means that this process does it alone."""
+    cores, memory = os.cpu_count() or 1, free_memory()
+    if len(book.pages) < AT_ONCE_FROM or cores < 4:
+        return 1
+    room = MOST_HELPERS if memory is None else int((memory - SPARE) // (PER_JOB + PER_POINT * max(p.width * p.height for p in book.pages)))
+    return max(1, min(MOST_HELPERS, max(2, cores // 3), len(book.pages), room))
 
 
 def _books(book, pdf, drafts, greek, language, pages, password, progress):
-    """The result for each draft in turn. Two kinds of a longer paper are made at the same time if the computer has room."""
-    left, memory = list(drafts), free_memory()
-    if len(left) > 1 and len(book.pages) >= AT_ONCE_FROM and (os.cpu_count() or 1) >= 4 and (memory is None or memory > 3e9):
+    """The result for each draft in turn. All are compared with one second reading of the PDF."""
+    left, helpers = list(drafts), _helpers(book)
+    if helpers > 1:
         try:
-            with ProcessPoolExecutor(len(left), multiprocessing.get_context("spawn"), stop_with_parent) as pool:
+            with ProcessPoolExecutor(helpers, multiprocessing.get_context("spawn"), _start, (str(pdf), password)) as pool:
                 progress("writing", 0, len(drafts))
-                made = [pool.submit(_make, book, pdf, drafts[kind], kind, greek, language, pages, password) for kind in left]
-                for k, one in enumerate(made):
+                written = [pool.submit(write_epub, book, pdf, drafts[kind], kind, greek, language) for kind in left]
+                fresh = {}
+                for part in [pool.submit(_again, p.index) for p in book.pages]:
+                    fresh |= part.result()
+                progress("checking", 0, len(drafts))
+                checked = [pool.submit(verify, drafts[kind], book, w.result(), pdf, pages, fresh) for kind, w in zip(drafts, written)]
+                for k, one in enumerate(checked):
                     result = one.result()
                     progress("checking", k + 1, len(drafts))
                     left.pop(0)
@@ -141,6 +160,14 @@ def _books(book, pdf, drafts, greek, language, pages, password, progress):
             return
         except BrokenProcessPool:                       # too little memory, perhaps: go on one by one
             pass
+    unlock(pdf, password)
+    fresh = None
     for kind in left:
-        yield _make(book, pdf, drafts[kind], kind, greek, language, pages, password,
-                    lambda stage: progress(stage, list(drafts).index(kind), len(drafts)))
+        progress("writing", list(drafts).index(kind), len(drafts))
+        ledger = write_epub(book, pdf, drafts[kind], kind, greek, language)
+        progress("checking", list(drafts).index(kind), len(drafts))
+        if fresh is None:
+            doc = open_pdf(pdf)
+            fresh = read_again(doc, [p.index for p in book.pages])
+            doc.close()
+        yield verify(drafts[kind], book, ledger, pdf, pages, fresh)

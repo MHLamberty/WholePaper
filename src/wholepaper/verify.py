@@ -219,7 +219,13 @@ def _say(x):
     return "nothing" if x is None else x if isinstance(x, str) else repr(x[0])
 
 
-def verify(path, book: Book, ledger, pdf, pages_wanted=None) -> Result:
+def read_again(doc, indexes) -> dict:
+    """A second reading of the PDF's characters, by page. It must never be taken from the first one."""
+    return {k: read_characters(doc, k)[0] for k in indexes if k < len(doc)}
+
+
+def verify(path, book: Book, ledger, pdf, pages_wanted=None, fresh=None) -> Result:
+    """`fresh` is the result of read_again, if another kind of this book needed it too."""
     r, src = Result(), Source(pdf)
     wanted = min(len(src.doc), pages_wanted or len(src.doc))
     if [p.index for p in book.pages] != list(range(wanted)):
@@ -233,9 +239,8 @@ def verify(path, book: Book, ledger, pdf, pages_wanted=None) -> Result:
     with z:
         pages = _structure(z, r.problems)
         got, spaces, got_lined = _stream(pages)
-        fresh = {}
-        for p in book.pages:
-            fresh[p.index], _ = read_characters(src.doc, p.index)
+        if fresh is None:
+            fresh = read_again(src.doc, [p.index for p in book.pages])
         want, written, spaced, lined = _expected(book, ledger, fresh, r.problems)
         if got != want:
             k = next((k for k, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))

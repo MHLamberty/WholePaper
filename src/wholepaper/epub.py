@@ -86,7 +86,7 @@ class _Writer:
     def image(self, recipe, name) -> str:
         src = f"images/{len(self.images) + 1:04}-{name}.png"
         buf = io.BytesIO()
-        make(self.src, recipe).save(buf, "PNG", compress_level=9)
+        make(self.src, recipe).save(buf, "PNG", compress_level=6)      # 9 takes five times as long and saves 3%
         self.zip.writestr("OEBPS/" + src, buf.getvalue(), zipfile.ZIP_STORED)
         self.images[src] = recipe
         return src
