@@ -5,7 +5,7 @@ scipy==1.18.1
 pillow==13.0.0
 # The last ONNX Runtime for Macs with an Intel processor is 1.23.2.
 onnxruntime==1.32.0; sys_platform != "darwin" or platform_machine == "arm64"
-onnxruntime==1.23.2; sys_platform == "darwin" and platform_machine == "x86_64"
+onnxruntime==1.32.0; sys_platform == "darwin" and platform_machine == "x86_64"
 coloredlogs==15.0.1; sys_platform == "darwin" and platform_machine == "x86_64"
 humanfriendly==10.0; sys_platform == "darwin" and platform_machine == "x86_64"
 sympy==1.14.0; sys_platform == "darwin" and platform_machine == "x86_64"
