@@ -25,9 +25,10 @@ def believed(chars):
     return "".join(c.text for c in chars)
 
 
-@pytest.mark.parametrize("says, draws", [("7", "±"), ("1", "°"), ("=", "/"), ("&", "©"), ("a", "≠"), ("o", "<"), ("-", "÷"), ("n", "*")])
+@pytest.mark.parametrize("says, draws", [("7", "±"), ("1", "°"), ("=", "/"), ("&", "©"), ("a", "≠"), ("o", "<"), ("-", "÷"), ("n", "*"),
+                                         (":", "."), (":", "±"), (":", "÷"), (":", "="), (":", "·"), (";", ","), (";", "."), (";", "±")])
 def test_wrong_signs_are_not_believed(tmp_path, says, draws):
-    font = liar(f"{'Adv' if says == 'a' else ''}Liar{ord(says)}", **{says: draws})      # stricter with that maker
+    font = liar(f"{'Adv' if says == 'a' else ''}Liar{ord(says)}x{ord(draws)}", **{says: draws})      # stricter with that maker
     inv = page(tmp_path / "a.pdf", lambda c: put(c, 80, 600, "an angle of ", (says, font, 10, 0), " 30 follows"))
     assert believed(inv.chars) == "anangleof\ufffd30follows"
     assert any(t.picture for t in words(inv.chars, []))
@@ -39,6 +40,30 @@ def test_right_signs_are_believed(tmp_path, font):
     inv = page(tmp_path / "a.pdf", lambda c: [put(c, 60, 700 - 40 * k, *[p for ch in text[k:k + 24] for p in ((ch, font, 11, 0), (" ", font, 11, 0))])
                                               for k in range(0, len(text), 24)])
     assert sorted(believed(inv.chars)) == sorted(text)
+
+
+@pytest.mark.parametrize("ch", ":;")
+def test_dots_that_stand_closer_together_are_believed(ch):
+    """The upper dot is as high as the small letters, which differs between typefaces. Such a colon once became a picture."""
+    import numpy as np
+    from wholepaper import looks
+    ink, above = looks._drawing(ch)
+    gap = np.flatnonzero(ink.max(axis=1) < 0.1)
+    gap = gap[(gap > 5) & (gap < above - 12)]
+    cut = np.delete(ink, gap[2:2 + 2 * len(gap) // 3], axis=0)
+    own, more = looks.judge(ch, cut, above - (len(ink) - len(cut)), looks.EM / 120)
+    assert own > looks.ALIKE and more < looks.MORE_LONE
+
+
+@pytest.mark.parametrize("says, bracket", [(":", "("), (";", ")"), (":", "["), (";", "]"), (":", "{"), (";", "}")])
+def test_foot_of_a_tall_bracket_is_not_believed(says, bracket):
+    """Fonts for formulas store the parts of tall brackets as ':' and ';'."""
+    from wholepaper import looks
+    ink, above = looks._drawing(bracket)
+    foot = ink[len(ink) // 2:]
+    for lift in (0, 20, 40):
+        own, more = looks.judge(says, foot, len(foot) + lift - 20, looks.EM / 120)
+        assert own < looks.ALIKE or more > looks.MORE, (own, more)
 
 
 def test_letters_of_a_ligature_are_believed(tmp_path):

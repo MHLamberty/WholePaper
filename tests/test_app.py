@@ -244,6 +244,7 @@ def test_second_start_hands_over_its_files(app, tmp_path):
 def test_every_click_on_a_mac_reaches_the_app(monkeypatch):
     from wholepaper.app import main
     started = []
+    import multiprocessing.spawn                       # noqa: F401  loaded while pretending, it could start no helpers in later tests
     monkeypatch.setattr(main.sys, "platform", "darwin")
     monkeypatch.setattr(main.sys, "frozen", True, raising=False)
     monkeypatch.setattr(main.subprocess, "Popen", lambda command, **k: started.append(command))

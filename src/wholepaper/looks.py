@@ -20,7 +20,8 @@ SCALE = 300 / 72                 # resolution at which the page is drawn for thi
 ALIKE = 0.5                      # a sign less like its character than this is not believed
 MORE = 0.22                      # nor one that is this much more like another sign
 MORE_LONE = 0.12                 # the same for fonts with few signs from the maker known for wrong codes
-ANY_SIZE = "()[]{}|*0123456789"  # brackets grow with what they hold, stars hang at any height, and old figures reach below the line
+ANY_SIZE = "()[]{}|*:;0123456789"  # brackets grow with what they hold, stars hang at any height, the upper dot of a colon is as high
+                                   # as the small letters of its typeface, and old figures reach below the line
 SAMPLES = 3
 OTHERS = "\u00b1\u00b0\u00a9\u2260\u2192<>*/\u00b7=+.,"      # what wrong codes were found to hide
 
@@ -104,11 +105,19 @@ def likeness(signs, ink, above, scale, any_size=False, shifts=SHIFTS) -> np.ndar
     return (moved @ _models(signs, any_size)).max(axis=0).reshape(2, len(signs)).max(axis=0)
 
 
+def _in_two(ink) -> bool:
+    """True if there is a gap between an upper and a lower part. The parts of tall brackets, often stored as ':' or ';', have none."""
+    rows = np.flatnonzero(ink.max(axis=1) > 0.3)
+    return len(rows) > 0 and rows[-1] - rows[0] + 1 > len(rows)
+
+
 def judge(ch, ink, above, scale, shifts=SHIFTS) -> tuple[float, float]:
     """(how much it looks like `ch`, how much more it looks like the most similar of the signs that wrong codes hide)."""
     signs = ch + OTHERS.replace(ch, "")
     scores = likeness(signs, ink, above, scale, shifts=shifts)
     own = scores[0]
+    if ch in ":;" and not _in_two(ink):
+        return 0.0, float(scores[1:].max())
     if ch in ANY_SIZE:
         own = max(own, likeness(ch, ink, above, scale, True, shifts)[0])
     return float(own), float(scores[1:].max() - own)

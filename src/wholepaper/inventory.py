@@ -191,6 +191,12 @@ def _blank_with_ink(tp, i, count, page, ink) -> bool:
     part = ink[y0:y1, x0:x1].copy()
     if 1 < x0 and x1 + 1 < ink.shape[1]:                 # an underline runs on to both sides
         part[ink[y0:y1, x0 - 2] & ink[y0:y1, x1 + 1] & part.all(axis=1)] = False
+    under = px(box_on_page(page, (a, b, c, y.value - 0.05 * size)), page.get_height(), ink.shape)
+    reach = round(0.3 * size * S)
+    if m.a > 0 and under[1] < under[3] and reach < x0:   # or it comes from the word before and ends here, at the end of a line
+        low = part[max(0, under[1] - y0):under[3] - y0]
+        before = ink[y0:y1, x0 - reach:x0][max(0, under[1] - y0):under[3] - y0].all(axis=1)
+        low[before[:, None] & np.logical_and.accumulate(low, axis=1)] = False
     for step in (-1, 1):
         k = i + step
         while 0 <= k < count and raw.FPDFText_IsGenerated(tp.raw, k) == 1:      # pdfium's own line breaks are no neighbours

@@ -3,6 +3,7 @@ import re
 import zipfile
 
 import pytest
+from reportlab.pdfbase import ttfonts
 
 from simple import BODY, put
 from test_silent_loss import made, pictures
@@ -51,6 +52,34 @@ def test_underline_runs_on_below_the_space_between_words(tmp_path):
         line(c, x, e, 698)
     b, text, problems = made(tmp_path, (draw, BLOCK))
     assert problems == [] and pictures(b) == [] and "shown (<u>Fig 2A</u>) here" in text
+
+
+@pytest.mark.parametrize("over", [-0.8, 0, 0.3])
+def test_underline_runs_on_below_the_space_at_a_line_end(tmp_path, over):
+    """'(Fig' at the end of a line and '2A)' on the next one: PLOS underlines the space too."""
+    def draw(c):
+        x = put(c, 60, 700, "with rapid tolerance (")
+        c.drawString(x, 700, "Fig ", charSpace=-0.95)         # in their typeface the g touches the space
+        e = x + c.stringWidth("Fig ", BODY, 10) - 3 * 0.95
+        line(c, x, e + over, 698.5)
+        put(c, 60, 688, "2A to 2D). A small part of them")
+    b, text, problems = made(tmp_path, (draw, BLOCK))
+    assert problems == [] and pictures(b) == [] and "tolerance (<u>Fig</u> 2A to 2D)" in text
+
+
+@pytest.mark.parametrize("end", ["", " and more"])
+def test_sign_stored_as_a_space_beside_an_underlined_word_is_kept(tmp_path, monkeypatch, end):
+    real = ttfonts.makeToUnicodeCMap
+    monkeypatch.setattr(ttfonts, "makeToUnicodeCMap", lambda name, sub: real(name, [32 if u == 0x2212 else u for u in sub]))
+    ttfonts.pdfmetrics.registerFont(ttfonts.TTFont("GreekSpace", ttfonts.pdfmetrics.getFont("Greek").face.filename))
+    def draw(c):
+        e = put(c, 60, 700, ("see Fig", "GreekSpace", 10, 0))
+        f = put(c, e, 700, ("\u2212", "GreekSpace", 10, 0))
+        put(c, f, 700, (end, "GreekSpace", 10, 0))
+        line(c, 60, f, 698.5)
+    b, _, problems = made(tmp_path, (draw, BLOCK))
+    e = 60 + ttfonts.pdfmetrics.stringWidth("see Fig", "GreekSpace", 10)
+    assert problems == [] and any(p[0] < e + 2 and p[2] > e + 6 for p in pictures(b))
 
 
 @pytest.mark.parametrize("name,draw", [
