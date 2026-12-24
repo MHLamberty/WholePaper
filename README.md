@@ -21,7 +21,25 @@ It runs on your own computer. Your papers are never uploaded.
 
 ## Install
 
-> **There is no release yet.** The Windows and Mac downloads will appear on the [Releases page](../../releases). Until then, install WholePaper [with Python](#with-python).
+There are two ways: [a download](#with-a-download) for Windows or Mac, or [Python](#with-python), which also works on Linux and where Windows blocks the installer.
+
+### With a download
+
+Get the file for your computer from the [latest release](../../releases/latest).
+
+| Computer | File |
+|---|---|
+| Windows 10 or 11, 64-bit | `…-windows-x64-setup.exe`, or the `portable.zip` if you do not want to install anything |
+| Mac with Apple silicon, macOS 14 or later | `…-macos-apple-silicon.dmg` |
+| Mac with Intel, macOS 14 or later | `…-macos-intel.dmg` |
+
+The downloads are not signed yet, so your computer will warn you:
+
+- **Windows** may say "Windows protected your PC". If you trust this project, choose *More info*, then *Run anyway*.
+- **Windows with Smart App Control** may block the installer and offer no such choice. Please do not turn that protection off for WholePaper. Install it [with Python](#with-python) instead. If the installer did run, open WholePaper from the Start menu and not with `WholePaper.exe`: the Start menu entry uses a Python that its makers have signed.
+- **macOS** says that it cannot check the app. Open *System Settings*, *Privacy & Security*, and choose *Open Anyway*.
+
+To check that a download is the one built here, compare it with `SHA256SUMS.txt` in the release.
 
 ### With Python
 
@@ -63,24 +81,6 @@ The last line downloads the layout model once (171 MB, from Hugging Face) and ch
 | `.venv\Scripts\python -m wholepaper.app.main` | `.venv/bin/python -m wholepaper.app.main` |
 
 **To update**, run `git pull`, then the `pip install .` line again. **To remove it**, delete the `WholePaper` folder. Your EPUBs are somewhere else and stay.
-
-### With a download
-
-Once there is a release, get the file for your computer from the [latest release](../../releases/latest).
-
-| Computer | File |
-|---|---|
-| Windows 10 or 11, 64-bit | `…-windows-x64-setup.exe`, or the `portable.zip` if you do not want to install anything |
-| Mac with Apple silicon, macOS 14 or later | `…-macos-apple-silicon.dmg` |
-| Mac with Intel, macOS 14 or later | `…-macos-intel.dmg` |
-
-The downloads are not signed yet, so your computer will warn you:
-
-- **Windows** may say "Windows protected your PC". If you trust this project, choose *More info*, then *Run anyway*.
-- **Windows with Smart App Control** may block the installer and offer no such choice. Please do not turn that protection off for WholePaper. Install it [with Python](#with-python) instead. If the installer did run, open WholePaper from the Start menu and not with `WholePaper.exe`: the Start menu entry uses a Python that its makers have signed.
-- **macOS** says that it cannot check the app. Open *System Settings*, *Privacy & Security*, and choose *Open Anyway*.
-
-To check that a download is the one built here, compare it with `SHA256SUMS.txt` in the release.
 
 ## Use
 
