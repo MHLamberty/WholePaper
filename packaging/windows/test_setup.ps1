@@ -2,6 +2,7 @@
 #   pwsh packaging/windows/test_setup.ps1 dist/WholePaper-0.1.0-windows-x64-setup.exe
 param([Parameter(Mandatory)][string]$Setup)
 $ErrorActionPreference = 'Stop'
+trap { Write-Host "::error::$_"; break }        # shows the reason on the page of the run
 $Setup = (Resolve-Path $Setup).Path
 $to = Join-Path $env:RUNNER_TEMP ("Wh" + [char]0x00F6 + "le 50% & " + [char]0x041C + "'s")      # an unfriendly folder name
 $app = Join-Path $to 'program'
@@ -15,6 +16,8 @@ function Run($file, $arguments, $wanted = 0) {
     $p = Start-Process $file -ArgumentList $arguments -Wait -PassThru
     Check ($p.ExitCode -eq $wanted) "$(Split-Path $file -Leaf) $arguments ended with $($p.ExitCode)"
 }
+# Not WScript, which loses letters that the old code page of the computer lacks.
+function Link($file) { (New-Object -ComObject Shell.Application).NameSpace((Split-Path $file)).ParseName((Split-Path $file -Leaf)).GetLink }
 function Works($what) {
     python (Join-Path $PSScriptRoot '../smoke.py') --cli "$app\wholepaper-cli.exe" --app "$app\WholePaper.exe"
     Check ($LASTEXITCODE -eq 0) $what
@@ -24,9 +27,9 @@ Run $Setup @('/S', "`"/D=$to`"")
 Check (Test-Path $key) 'listed in Windows Settings'
 Check (Test-Path $menu) 'in the Start menu'
 Works 'the installed program converts a paper and opens'
-$link = (New-Object -ComObject WScript.Shell).CreateShortcut($menu)
-Check ($link.TargetPath -like '*\runtime\pythonw.exe' -and (Test-Path -LiteralPath $link.TargetPath)) 'the Start menu entry starts the signed Python'
-Check ((Get-AuthenticodeSignature -LiteralPath $link.TargetPath).Status -eq 'Valid') 'whose signature is valid'
+$link = (Link $menu).Path
+Check ($link -eq (Join-Path $app 'runtime\pythonw.exe') -and (Test-Path -LiteralPath $link)) 'the Start menu entry starts the signed Python'
+Check ((Get-AuthenticodeSignature -LiteralPath $link).Status -eq 'Valid') 'whose signature is valid'
 Start-Process $menu
 $opened = $null
 foreach ($n in 1..60) { $opened = Get-Process pythonw -ErrorAction SilentlyContinue | Where-Object { "$($_.Path)".StartsWith($app) }; if ($opened) { break }; Start-Sleep -Milliseconds 500 }

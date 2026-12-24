@@ -20,3 +20,9 @@ def test_shortcuts_and_open_it_start_the_signed_python():
     assert arguments and f'"{arguments[1]}"' in launcher                  # both start the program the same way
     assert source.count("Shortcut(") == 3 and not re.search(r"Shortcut\((StartEntry|Desk), exe", source)
     assert re.search(r"link\.SetPath\(Python\(folder\)\)", source) and re.search(r"Process\.Start\(new ProcessStartInfo\(Python\(", source)
+
+
+def test_release_test_reads_shortcuts_with_every_letter():
+    # The scripting object for shortcuts loses letters that the computer's old code page lacks, so a right shortcut looks wrong.
+    script = (Path(__file__).parent.parent / "packaging/windows/test_setup.ps1").read_text(encoding="utf8")
+    assert "WScript.Shell" not in script and ".GetLink" in script
