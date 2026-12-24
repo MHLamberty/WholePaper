@@ -1,8 +1,8 @@
 # Changes
 
-## 0.1.0, not yet released
+## 0.1.0
 
-First version.
+First public version.
 
 - Converts PDFs into EPUBs for common readers and for the Xteink X4.
 - Compares the finished EPUB with the PDF.
