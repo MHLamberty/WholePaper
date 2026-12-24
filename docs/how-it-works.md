@@ -7,7 +7,7 @@ Nothing may disappear without a word. So the program first writes down what is o
 ## The steps
 
 1. **Inventory** (`inventory.py`). PDFium lists every character with its place, size, font and style. The page is also drawn, and every change of brightness is recorded as a mark. This needs no understanding of the layout, so nothing can be overlooked for being unusual. Signs drawn as something else than their stored text are found here (`looks.py`) and shown as pictures.
-2. **Layout** (`layout.py`). A small neural network (Docling's layout model, run with ONNX Runtime) draws boxes round text blocks, figures, tables and equations. It supplies boxes only, never text.
+2. **Layout** (`layout.py`). A small neural network (Docling's layout model, run with ONNX Runtime) draws boxes round text blocks, figures, tables and equations. It supplies boxes only, never text. It often draws a box round each panel of a figure, so `figures.py` joins the panels that share a caption. If the joined page fails a check, the panels stay apart.
 3. **Repair** (`repair.py`). Boxes are fitted to the real letters and marks. Whatever no box covers is added: letters as text, everything else as pictures.
 4. **Words** (`text.py`). Letters become words with bold, italic, underlined, raised and lowered text. A thin line is an underline only if it clearly is one (`underline.py`). A word that this cannot show exactly becomes a small picture.
 5. **Page checks** (`checks.py`, `pages.py`). If anything on a page is still unaccounted for, the whole page is kept as one picture.

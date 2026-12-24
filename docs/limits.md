@@ -27,6 +27,7 @@ Not listed: the colour of text, and thin lines that only separate parts of a pag
 - **Scanned pages** stay one picture per page. The X4 version adds enlarged parts. There is no text recognition.
 - **Links** from citations and mentions are left out where the target is not certain, for example if two works fit the same name and year. Raised citation numbers are linked only if the PDF itself contains links. No check tells whether a link leads to the right place.
 - **Tables** are always pictures.
+- **Figures with several panels** become one picture if the panels share a caption that begins with a label such as "Fig. 3". Without such a caption, or if other text stands between the panels, each panel stays a picture of its own.
 - **Framed lists and diagrams** that the layout model misses appear as a picture and again as loose lines of text.
 - **Algorithms and program code** in the text can lose their line breaks.
 - **Headings** without numbers all get the same level.

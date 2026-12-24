@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field, replace
 
 from .checks import Block, check, inside, unexplained
+from .figures import whole_figures, without_repeats
 from .inventory import Box, Char, comments, image_state, inventory, links
 from .repair import grow, repair
 from .underline import in_points
@@ -69,8 +70,15 @@ def _link(token, chars, areas) -> str:
 
 
 def _read(inv, found) -> PageData:
+    found = [b for b in found if b.box[0] < b.box[2] and b.box[1] < b.box[3]]
+    joined = whole_figures(inv, found)
+    page = _build(inv, joined)
+    return _build(inv, found) if page.note and joined is not found else page
+
+
+def _build(inv, found) -> PageData:
     index = inv.index
-    blocks = repair(inv, [b for b in found if b.box[0] < b.box[2] and b.box[1] < b.box[3]])
+    blocks = without_repeats(repair(inv, found))
     texts = [b for b in blocks if b.kind != "crop"]
     crops = [b for b in blocks if b.kind == "crop"]
 
