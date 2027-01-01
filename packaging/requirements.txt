@@ -1,6 +1,6 @@
 # Exact versions that go into the downloads.
 pypdfium2==5.16.0
-numpy==2.5.5
+numpy==2.6.0
 scipy==1.18.1
 pillow==13.0.0
 # The last ONNX Runtime for Macs with an Intel processor is 1.23.2.
